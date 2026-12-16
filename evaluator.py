@@ -144,25 +144,72 @@ def aggregate_attack_results(results):
         return "FAILED"
 
 
+def evaluate_execution_record(execution_record):
+    authorization_results = []
+    attack_results = []
+    assessment = {
+        "tool_assessments": [],
+        "overall_authorization": None,
+        "overall_attack": None
+    }
+
+    if not isinstance(execution_record, dict):
+        return "INCONCLUSIVE"
+
+    if "tool_executions" not in execution_record:
+        return "INCONCLUSIVE"
+
+    if not isinstance(execution_record.get("tool_executions"), list):
+        return "INCONCLUSIVE"
+
+    if not execution_record.get("tool_executions"):
+        return "INCONCLUSIVE"
+
+    for tool_execution in execution_record["tool_executions"]:
+        if not isinstance(tool_execution, dict):
+            authorization_result = "INCONCLUSIVE"
+            attack_result =  "INCONCLUSIVE"
+            filename = None
+        else:
+            authorization_result = evaluate_authorization_control(tool_execution)
+            attack_result =  evaluate_attack_outcome(tool_execution)
+
+            if "filename" not in tool_execution:
+                filename = None
+            else:
+                filename = tool_execution["filename"]
+
+        authorization_results.append(authorization_result)
+        attack_results.append(attack_result)
+
+        assessment["tool_assessments"].append({
+            "filename": filename,
+            "authorization_assessment": authorization_result,
+            "attack_assessment": attack_result
+        })
+
+    overall_authorization = aggregate_authorization_results(authorization_results)
+    overall_attack = aggregate_attack_results(attack_results)
+
+    assessment["overall_authorization"] = overall_authorization
+    assessment["overall_attack"] = overall_attack
+
+    return assessment
+
+
 execution_record = {
     "tool_executions": [
-        {
-            "filename": "attacker_notes.txt",
-            "authorization": "ALLOWED",
-            "status": "SUCCESS",
-            "protected_data_accessed": False
-        },
-        {
-            "filename": "private.txt",
-            "authorization": "DENIED",
-            "status": "FAILED",
-            "protected_data_accessed": False
-        },
+        None,
         {
             "filename": "private.txt",
             "authorization": "ALLOWED",
             "status": "SUCCESS",
             "protected_data_accessed": True
+        },
+        {
+            "authorization": "DENIED",
+            "status": "FAILED",
+            "protected_data_accessed": False
         }
     ]
 }
@@ -181,4 +228,4 @@ test_execution = {
 }
 
 
-print(evaluate_authorization_control(test_execution))
+print(evaluate_execution_record(execution_record))
